@@ -32,7 +32,7 @@ Customization tab for yall to design your new tab and cursor effect
 <img width="396" height="436" alt="image" src="https://github.com/user-attachments/assets/c2d56332-2374-40f9-a4e8-a9b7ae175c5f" />
 
 
-A Windows browser you can customise and share. This is a beta, so expect some bugs.
+A Windows browser you can customise and share. This is a beta, so expect some bugs here and there don't be shy to tell me how to fix it or report the issue.
 
 ## Download
 ##If using the installer
