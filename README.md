@@ -20,6 +20,8 @@ Needs Windows 10 or 11 (64-bit). To remove it, go to Windows Settings > Apps.
 - **Dark mode:** uses a site's own dark mode, or forces it.
 - **Chrome extensions:** many work, but not all.
 - **Download checks:** files are checked for known viruses before you open them.
+- **Just Yeah make your shortcut new tab neat ig
+- I mma just add the screenshot soon for yall to see
 
 The full list is in the [guide](GUIDE.md).
 
