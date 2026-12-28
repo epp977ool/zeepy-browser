@@ -64,8 +64,8 @@ The full list is in the [guide](GUIDE.md).
 
 ## Help and contact
 
-- **Discord:** YOUR-DISCORD-INVITE https://discord.gg/QXUgV7S8s
-- **Bugs:** [open an issue](https://github.com/epp977ool/zeepy-browser/issues). Say what you did, what happened, and add a screenshot.
+- **Discord:** https://discord.gg/QXUgV7S8s
+- **Bugs:** [open an issue at my discord server ig just make a formus](https://github.com/epp977ool/zeepy-browser/issues). Say what you did, what happened, and add a screenshot.
 
 ## Run it from the code
 
