@@ -5,7 +5,7 @@ A Windows browser you can customise and share. This is a beta, so expect some bu
 ## Download
 ##If using the installer
 1. open installer.exe
-2. if there is windows protected your pc popup click more info run anyways oh ye your antivirus might flag it as is a newly made browser still on beta just allow it or (You can just copy this  (361029F7C5458E2BD4D4C5C48C864AC1FF8814A26C6F982E1A0715D5F3064632) and verify on virustotal ig if you don't trust it)
+2. if there is windows protected your pc popup click more info run anyways oh ye your antivirus might flag it as is a newly made browser still on beta just allow it 
 3. install it
 4. launch it
 ## if using the zip file
@@ -38,3 +38,6 @@ The full list is in the [guide](GUIDE.md).
 ## Run it from the code
 
 Install [Node.js](https://nodejs.org), download this repo, then double-click `START.bat`.
+
+
+just saying if you don't trust it (361029F7C5458E2BD4D4C5C48C864AC1FF8814A26C6F982E1A0715D5F3064632) there is the sha256 copy that number inside the bracket to virustotal and check it if is flagged as sus or not
