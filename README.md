@@ -1,4 +1,36 @@
 # Zeepy Browser
+sample of how the new tabs looks like 
+<img width="1901" height="1026" alt="image" src="https://github.com/user-attachments/assets/7c5c2af8-cd59-4ba6-a5ed-7f2ed30f52ce" />
+
+
+you could also make your shortcut into a group
+
+websites:
+
+<img width="393" height="434" alt="image" src="https://github.com/user-attachments/assets/6bcc2fdf-c3e7-4fe6-aed2-5abd5fbec088" />
+
+email:
+
+<img width="294" height="298" alt="image" src="https://github.com/user-attachments/assets/e81a8a59-2aac-460c-90ab-2328f9d0a499" />
+
+
+wanna doomscroll or watch some streams and do your school work?
+
+<img width="1906" height="1007" alt="image" src="https://github.com/user-attachments/assets/374cbeac-055f-453d-af30-7eea072c108e" />
+
+
+you could move your enitre designs for the new tab all you want lol even upload gif,image and 4k video to play it like is wall paper engine
+
+Extension from chrome
+
+<img width="1855" height="1044" alt="image" src="https://github.com/user-attachments/assets/aa9840c6-fa89-4679-99df-985262c2da75" />
+
+do note some might not work might try to fix that
+
+Customization tab for yall to design your new tab and cursor effect 
+
+<img width="396" height="436" alt="image" src="https://github.com/user-attachments/assets/c2d56332-2374-40f9-a4e8-a9b7ae175c5f" />
+
 
 A Windows browser you can customise and share. This is a beta, so expect some bugs.
 
