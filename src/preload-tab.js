@@ -40,6 +40,44 @@ if (top && location.protocol === 'file:' && location.pathname.endsWith('/ui/newt
     share: (what, arg) => ipcRenderer.invoke('share', what, arg), suggest: (what, arg) => ipcRenderer.invoke('suggest', what, arg), drop: dropped, community: (fresh) => ipcRenderer.invoke('design-community', fresh), use: (n, parts) => ipcRenderer.invoke('shared-use', n, parts), check: (name, bytes) => ipcRenderer.invoke('design-check', name, bytes) });
 }
 
+// The page shown in place of a scam site.
+if (top && location.protocol === 'file:' && location.pathname.endsWith('/ui/warn.html')) {
+  contextBridge.exposeInMainWorld('pane', { info: () => ipcRenderer.invoke('warn-info'), act: (what) => ipcRenderer.send('warn-act', what) });
+}
+
+// Saved passwords. The page's own scripts cannot see or use any of this. A login is only filled in
+// after you press the button in Zeepy's window, and only what you typed yourself is offered for saving.
+if (top && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))) {
+  const shown = (n) => n.isConnected && !n.disabled && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
+  const secrets = () => [...document.querySelectorAll('input[type="password"]')].filter(shown);
+  const names = (near) => { const box = near.form || document; const all = [...box.querySelectorAll('input:not([type]),input[type="text"],input[type="email"],input[type="tel"]')].filter(shown).filter((n) => near.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING); return all.find((n) => /username|email/.test(n.autocomplete)) || all[all.length - 1]; };
+  let told = false; let typed = null; let name = null;
+  const look = () => { if (told) return; const p = secrets(); if (p.length === 1 && p[0].autocomplete !== 'new-password') { told = true; ipcRenderer.send('pw-form'); } };
+  const soon = () => { look(); setTimeout(look, 900); setTimeout(look, 2500); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', soon); else soon();
+  addEventListener('focusin', () => setTimeout(look, 50), true);
+  addEventListener('input', (e) => {
+    const n = e.target;
+    if (!e.isTrusted || !(n instanceof HTMLInputElement)) return;
+    // Showing a password turns its box into a text box, so remember that it was one.
+    if (n.type === 'password' || n === (typed && typed.box)) { const u = names(n); typed = { box: n, pass: n.value, user: u ? u.value.trim() : '' }; } else if (n.type === 'email' || /username|email/.test(n.autocomplete)) name = n;
+  }, true);
+  const sent = () => {
+    if (typed && typed.pass) { const u = typed.box.isConnected ? names(typed.box) : null; ipcRenderer.send('pw-used', { user: u ? u.value.trim() : typed.user, pass: typed.pass }); typed = null; } else if (name && name.value.trim()) ipcRenderer.send('pw-user', name.value.trim());
+  };
+  addEventListener('submit', sent, true);
+  addEventListener('keydown', (e) => { if (e.isTrusted && e.key === 'Enter' && e.target instanceof HTMLInputElement) sent(); }, true);
+  addEventListener('click', (e) => { if (e.isTrusted && e.target.closest && e.target.closest('button,input[type="submit"],input[type="button"],[role="button"]') && !/show|hide|reveal|eye/i.test(`${e.target.closest('button,input,[role="button"]').getAttribute('aria-label') || ''} ${e.target.closest('button,input,[role="button"]').textContent}`)) sent(); }, true);
+  ipcRenderer.on('pw-fill', (_e, d, site) => {
+    if (location.origin !== site) return;
+    const p = secrets()[0];
+    const put = (n, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(n, v); n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); };
+    const u = p ? names(p) : [...document.querySelectorAll('input[type="email"],input[autocomplete*="username"],input[autocomplete*="email"]')].find(shown);
+    if (u && d.user) put(u, d.user);
+    if (p) { put(p, d.pass); p.focus(); }
+  });
+}
+
 if (top && location.protocol === 'file:' && location.pathname.endsWith('/ui/design.html')) {
   contextBridge.exposeInMainWorld('pane', { send: (cmd, arg) => ipcRenderer.send('design', cmd, arg), on: (fn) => ipcRenderer.on('design', (_e, d) => fn(d)), drop: dropped, share: (what, arg) => ipcRenderer.invoke('share', what, arg),
     community: (fresh) => ipcRenderer.invoke('design-community', fresh), check: (name, bytes) => ipcRenderer.invoke('design-check', name, bytes),

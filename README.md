@@ -27,7 +27,7 @@ To make sure your copy is the real one, open PowerShell in the folder you downlo
 Get-FileHash Zeepy-Setup.exe
 ```
 
-If it doesn't match, don't run it. If your antivirus flags it just allow the file and run the download program or tell me on Discord.
+If it doesn't match, don't run it. If your antivirus flags it, tell me on Discord.
 
 ## What it looks like
 

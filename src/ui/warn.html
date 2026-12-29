@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Dangerous site</title>
+<style>
+  body{margin:0;min-height:100vh;background:#7a1712;color:#fff;font:17px/1.6 "Segoe UI",system-ui,sans-serif;display:grid;place-items:center}
+  main{width:min(620px,calc(100vw - 48px));padding:40px 0}
+  h1{font-size:30px;line-height:1.25;margin:0 0 12px}
+  p{margin:0 0 14px;overflow-wrap:anywhere}
+  .acts{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
+  button{font:600 16px "Segoe UI",system-ui,sans-serif;padding:12px 24px;border-radius:24px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer}
+  button.main{background:#fff;color:#7a1712}
+  button:focus-visible{outline:3px solid #ffd27a;outline-offset:3px}
+  #more{margin-top:28px;padding-top:20px;border-top:1px solid #ffffff55}
+  #more button{font-size:14px;padding:9px 18px}
+</style>
+<main>
+  <h1>Zeepy stopped a dangerous site</h1>
+  <p><b id="host"></b> <span id="what"></span></p>
+  <p>Sites like this copy real ones to steal passwords, card numbers and one-time codes. If a message or a caller sent you here, don't reply to them.</p>
+  <div class="acts"><button class="main" id="back">Go back</button><button id="details" aria-expanded="false">Details</button></div>
+  <div id="more" hidden>
+    <p>It's on Phishing.Database, a free list of scam sites. Zeepy checked the list on your PC, so nobody was told you came here.</p>
+    <p>Lists can be wrong. Only go on if you're sure the site is real, and don't type any passwords there.</p>
+    <button id="go">Open it anyway</button>
+  </div>
+</main>
+<script src="warn.js"></script>

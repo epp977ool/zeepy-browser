@@ -419,3 +419,10 @@ body[data-tabs=left] .setchip,body[data-tabs=right] .setchip{align-self:flex-sta
 .trow svg{width:15px;height:15px;color:var(--dim)}
 .tset{display:flex;align-items:center;gap:8px;padding:9px 11px 4px;font-size:12.5px;font-weight:600;color:var(--dim)}
 .tset::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--set,var(--line))}
+
+/* Saved passwords */
+.pwrow .pwword{display:block;letter-spacing:1px;font-family:Consolas,monospace;overflow-wrap:anywhere}
+.pwrow .pwword.on{letter-spacing:0;color:var(--text);font-size:14px;user-select:text}
+#pw details{margin:12px 0}
+#pw summary{cursor:pointer;padding:6px 2px}
+.pwadd{display:grid;gap:8px;margin-top:8px}

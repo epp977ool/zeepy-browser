@@ -1,7 +1,7 @@
 // Zeepy Browser 1.0, by Zeepy
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, protocol, desktopCapturer, dialog, ipcMain, nativeImage, nativeTheme, screen, session, shell, webContents } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, protocol, desktopCapturer, dialog, ipcMain, nativeImage, nativeTheme, net, powerMonitor, safeStorage, screen, session, shell, webContents } = require('electron');
 
 // The browser used to be called Pane. Its data stays in the folder it has always been in, so the
 // new name does not cost anyone their history, designs or logins.
@@ -17,6 +17,8 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 
 const L = require('./layout');
 const store = require('./store');
+const scam = require('./scam');
+const vaults = require('./vault');
 const adblock = require('./adblock');
 const ext = require('./extensions');
 const tr = require('./translate');
@@ -47,6 +49,8 @@ const MINI_MAX = 520;
 const NEWTAB = pathToFileURL(path.join(__dirname, 'ui', 'newtab.html')).href;
 const DESIGN = pathToFileURL(path.join(__dirname, 'ui', 'design.html')).href;
 const isDesign = (url) => !!url && url.split(/[?#]/)[0] === DESIGN;
+const WARN = pathToFileURL(path.join(__dirname, 'ui', 'warn.html')).href;
+const isWarn = (url) => !!url && url.split(/[?#]/)[0] === WARN;
 const isOwn = (url) => isNewTab(url) || isDesign(url);
 const bg = () => (look.now() ? look.now().back : nativeTheme.shouldUseDarkColors ? '#14161b' : '#e9e8e4');
 const barColour = () => (look.now() ? look.now().bar : nativeTheme.shouldUseDarkColors ? '#1d2027' : '#fbfaf8');
@@ -143,6 +147,9 @@ function wake(tab) {
   };
   wc.on('did-start-loading', () => { tab.loading = true; changed(); });
   wc.on('did-stop-loading', () => { tab.loading = false; tab.title = wc.getTitle() || tab.title; changed(); });
+  // Scam sites. Links and redirects are stopped before they start, anything else as it starts.
+  wc.on('will-redirect', (e) => { if (e.isMainFrame !== false && scamStop(tab, e.url)) e.preventDefault(); });
+  wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) { if (!isWarn(d.url) && tab.scam && tab.scam.url !== d.url) tab.scam = null; scamStop(tab, d.url); } });
   wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) dark.visit(wc, d.url); if (d.isMainFrame && !d.isSameDocument) tab.fail = tab.fail && tab.fail.url === d.url && tab.fail.fresh ? tab.fail : null; });
   wc.on('did-navigate', () => { offerTwitch(tab); });
   wc.on('did-navigate', () => { tab.typed = false; tab.want = null; tab.leaving = false; if (tab.adPlaying) { tab.adPlaying = false; wc.setAudioMuted(tab.muted); } tab.title = hostOf(wc.getURL()) || wc.getURL(); tab.icon = null; tab.blocked = 0; tab.media = null; tab.mediaFrames = null; tab.translated = null; tab.foreign = false; navigated(); remember(tab); });
@@ -186,6 +193,7 @@ function wake(tab) {
   wc.on('context-menu', (_e, p) => contextMenu(tab, p));
   wc.on('will-navigate', (e) => {
     const w = winOf(tab);
+    if (scamStop(tab, e.url)) { e.preventDefault(); return; }
     if (w && goesOut(e.url) && !adblock.youtube(tab.url)) { e.preventDefault(); openOut(w, e.url); return; }
     tab.want = e.url;
   });
@@ -199,6 +207,14 @@ function wake(tab) {
       tab.leaving = true;
       if (want === 'reload') wc.reload(); else wc.loadURL(want).catch(() => {});
     });
+  });
+  wc.on('did-navigate', () => pwLater(tab));
+  wc.on('did-create-window', (win) => {
+    // Sign-in boxes that pages open for themselves get the same scam check.
+    const look = (e) => { if (!scamKind(e.url)) return; if (e.preventDefault) e.preventDefault(); setImmediate(() => { if (!win.isDestroyed()) win.destroy(); }); const w = winOf(tab); if (w) toUi(w, 'toast', `Zeepy stopped a pop-up from a scam site: ${hostOf(e.url)}`); };
+    win.webContents.on('will-navigate', look);
+    win.webContents.on('will-redirect', look);
+    win.webContents.on('did-start-navigation', (d) => { if (d.isMainFrame) look({ url: d.url }); });
   });
   // A page that closes itself takes its tab with it.
   wc.on('destroyed', () => { if (tab.view === view) { tab.view = null; if (!quitting && tabs.has(tab.id)) closeTab(tab.id); } });
@@ -215,6 +231,7 @@ function wake(tab) {
   tab.saved = null;
   const load = () => {
     if (!live(wc)) return;
+    if (scamStop(tab, tab.url)) return;
     dark.visit(wc, tab.url);
     if (saved && saved.entries.length) wc.navigationHistory.restore(saved).catch(() => {});
     else wc.loadURL(tab.url, withTheme(tab)).catch(() => {});
@@ -239,7 +256,7 @@ function closeTab(id) {
   const tab = tabs.get(id);
   if (!tab) return;
   const w = winOf(tab);
-  if (!tab.incognito && !isOwn(tab.url)) { closed.push(tab.url); if (closed.length > 30) closed.shift(); }
+  if (!tab.incognito && !isOwn(tab.url) && !isWarn(tab.url)) { closed.push(tab.url); if (closed.length > 30) closed.shift(); }
   if (w && w.groups.length === 1 && L.leaves(w.groups[0].root).length === 1) { w.win.close(); return; }
   if (w) detach(w, id);
   destroyTab(tab);
@@ -315,6 +332,7 @@ function navigate(w, text) {
   if (goesOut(toUrl(text))) { openOut(w, toUrl(text)); return; }
   tab.url = toUrl(text);
   tab.want = tab.url;
+  if (tab.view && scamStop(tab, tab.url)) { focusPage(w); return; }
   if (tab.view) dark.visit(tab.view.webContents, tab.url);
   if (tab.view) tab.view.webContents.loadURL(tab.url, withTheme(tab)).catch(() => {});
   else { tab.saved = null; layout(w); }
@@ -614,7 +632,7 @@ function snapshot(w) {
   return {
     tabs: w.groups.flatMap((g) => L.leaves(g.root).map((id, i, all) => {
       const x = tabs.get(id);
-      return { id, title: isNewTab(x.url) ? 'New Tab' : isDesign(x.url) ? 'Design' : x.title, url: isOwn(x.url) ? '' : x.url, icon: isOwn(x.url) ? null : x.icon, loading: x.loading, audible: x.audible, muted: x.muted, asleep: !x.view, ...(x.hid ? { hid: true, title: 'Hidden tab', url: '', icon: null } : {}),
+      return { id, title: isNewTab(x.url) ? 'New Tab' : isDesign(x.url) ? 'Design' : isWarn(x.url) ? 'Dangerous site' : x.title, url: isOwn(x.url) ? '' : isWarn(x.url) ? (x.scam ? x.scam.url : '') : x.url, icon: isOwn(x.url) ? null : x.icon, loading: x.loading, audible: x.audible, muted: x.muted, asleep: !x.view, ...(x.hid ? { hid: true, title: 'Hidden tab', url: '', icon: null } : {}),
         set: g.set || null, tuck: !!(setOf(w, g) && setOf(w, g).shut), on: g.id === w.active, focus: g.id === w.active && g.focus === id, joined: all.length > 1, first: i === 0, last: i === all.length - 1 };
     })),
     panes: w.panes && w.panes.length > 1 ? w.panes : [],
@@ -622,12 +640,12 @@ function snapshot(w) {
     head: HEAD,
     sets: w.sets,
     dock: w.mini && w.docked ? w.dockH || 0 : 0,
-    page: t && { id: t.id, url: isOwn(t.url) ? '' : t.url, loading: t.loading, blocked: t.blocked,
+    page: t && { id: t.id, url: isOwn(t.url) ? '' : isWarn(t.url) ? (t.scam ? t.scam.url : '') : t.url, loading: t.loading, blocked: t.blocked,
       back: live(wc) && wc.navigationHistory.canGoBack(), forward: live(wc) && wc.navigationHistory.canGoForward(),
       zoom: live(wc) ? Math.round(wc.getZoomFactor() * 100) : 100, starred: bookmarks.some((b) => b.url === t.url),
       storeId: /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)\//.test(t.url) ? ext.storeId(t.url) : null, storeHas: ext.installed(ext.storeId(t.url)),
       host, adblock: adOn(t), engine: engineOf(t), perms: /^https?:/.test(t.url) ? perms.site(t.url, t.incognito) : null, permSet: perms.changed(t.url, t.incognito), secure: t.url.startsWith('https:'), ownCert: !!certOf(t.url), unsafe: /^http:/.test(t.url) || !!certOf(t.url) || !!(t.fail && t.fail.cert), near: local.isLocal(host) },
-    ais: search.aiList(settings.engine), twitchExt: (twitchExt() || {}).name || null, installed: INSTALLED, ownUpdates: INSTALLED && !STORE, updateReady: ready && ready.name, updateSeen: fresh && fresh.name, version: OWN.version, accents: ACCENTS, accent: accentNow(), design: look.now() ? look.now().name : null, langs: tr.LANGS, translated: t ? t.translated || null : null, foreign: !!(t && t.foreign), marks: marks() ? bookmarks : [], tabsAt: settings.tabsAt, row: rowH(), media: !!w.media, mediaFollow: settings.mediaAt === 'follow', playing: playing(), engines: Object.entries(ENGINES).map(([k, v]) => [k, v[0]]),
+    ais: search.aiList(settings.engine), scamList: scam.state(), twitchExt: (twitchExt() || {}).name || null, installed: INSTALLED, ownUpdates: INSTALLED && !STORE, updateReady: ready && ready.name, updateSeen: fresh && fresh.name, version: OWN.version, accents: ACCENTS, accent: accentNow(), design: look.now() ? look.now().name : null, langs: tr.LANGS, translated: t ? t.translated || null : null, foreign: !!(t && t.foreign), marks: marks() ? bookmarks : [], tabsAt: settings.tabsAt, row: rowH(), media: !!w.media, mediaFollow: settings.mediaAt === 'follow', playing: playing(), engines: Object.entries(ENGINES).map(([k, v]) => [k, v[0]]),
     compact: !!settings.compact, peek: !!w.peek, find: w.find, incognito: w.incognito, max: w.win.isMaximized() || w.win.isFullScreen(),
     // Icons are bulky, so the extension list is only sent when it changed.
     ...(w.extSeen !== extVersion && w.ready ? (w.extSeen = extVersion, { extensions: ext.list(), scripts: ext.scripts() }) : {}), settings, blockedTotal,
@@ -1395,6 +1413,9 @@ const commands = {
     if (key === 'updates' && ['auto', 'tell', 'off'].includes(value)) { settings.updates = value; if (value !== 'auto') { ready = null; fsx.rm(updateDir(), { recursive: true, force: true }, () => {}); } if (value !== 'off' && INSTALLED && !STORE) lookForUpdate(); }
     if (key === 'ytOut') settings.ytOut = !!value;
     if (key === 'keyAsk') settings.keyAsk = !!value;
+    if (key === 'scams') { settings.scams = !!value; if (value) freshList(); }
+    if (key === 'pwSave') settings.pwSave = !!value;
+    if (key === 'pwHide') settings.pwHide = !!value;
     if (key === 'twitch') { settings.twitch = ['leave', 'ext'].includes(value) ? value : 'hide'; if (value === 'ext' && !twitchExt()) commands['twitch-ext'](w); for (const t of tabs.values()) if (t.view && /(^|\.)twitch\.tv$/.test(hostOf(t.url) || '')) t.view.webContents.reload(); }
     if (key === 'dns' && ['pc', 'cloudflare', 'google', 'quad9'].includes(value)) { settings.dns = value; setDns(); toUi(w, 'toast', 'DNS changed. Reload the page to use it.'); }
     if (key === 'lang' && Object.hasOwn(tr.LANGS, value)) settings.lang = value;
@@ -1702,6 +1723,134 @@ function askAi(w, text) {
   const t = activeTab(w);
   if (t && t.view) askfile.ask(t.view.webContents, ai.url, q).then((r) => { if (r !== 'no') return; clipboard.writeText(q); const at = winOf(t); if (at) toUi(at, 'toast', { text: `Could not type it into ${ai.name}. You may have to sign in there. Your question is copied, so paste it with Ctrl+V.`, button: 'OK', cmd: 'nothing' }); });
 }
+
+// ---------------------------------------------------------------- scam sites
+const scamPassed = new Set(); // sites opened anyway, until Zeepy closes
+const scamKind = (url) => (settings.scams === false || scamPassed.has(hostOf(url)) ? null : scam.check(url));
+function scamStop(tab, url) {
+  const kind = scamKind(url);
+  if (!kind) return false;
+  tab.scam = { url, host: hostOf(url), kind };
+  setImmediate(() => { const wc = tab.view && tab.view.webContents; if (live(wc) && tab.scam && tab.scam.url === url) wc.loadURL(WARN).catch(() => {}); });
+  return true;
+}
+const warned = (e) => { const t = mainOf(e); return t && isWarn(e.senderFrame.url) ? t : null; };
+ipcMain.handle('warn-info', (e) => { const t = warned(e); return t && t.scam ? { host: t.scam.host, kind: t.scam.kind } : null; });
+ipcMain.on('warn-act', (e, act) => {
+  const t = warned(e);
+  if (!t) return;
+  const wc = t.view.webContents;
+  if (act === 'go' && t.scam) { scamPassed.add(t.scam.host); wc.loadURL(t.scam.url).catch(() => {}); return; }
+  if (act !== 'back') return;
+  const all = wc.navigationHistory;
+  let i = all.getActiveIndex() - 1;
+  while (i >= 0 && isWarn(all.getEntryAtIndex(i).url)) i--;
+  if (i >= 0) all.goToIndex(i); else wc.loadURL(NEWTAB).catch(() => {});
+});
+const freshList = () => { if (settings.scams !== false) scam.update((u) => net.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(120000) })).then((n) => { if (n) pushAll(); }, (x) => console.warn('scam list', x.message)); };
+
+// ---------------------------------------------------------------- saved passwords
+// The browser window lists sites and names. A password goes to the page it belongs to, or to the
+// window when you press Show, and nowhere else.
+const vault = vaults.make({ store, safe: safeStorage });
+const pwTell = (w) => {
+  const locked = vault.isLocked();
+  let list = [];
+  let why = null;
+  try { if (!locked) list = vault.list(); } catch (x) { why = x.message; }
+  toUi(w, 'passwords', { locked, master: vault.hasMaster(), can: vault.can(), why, list, hide: !!settings.pwHide, off: settings.pwSave === false, never: Object.keys(settings.pwNever).filter((k) => settings.pwNever[k] > 1).length });
+};
+// While a password is readable, Windows leaves Zeepy out of screen recordings, streams and screenshots.
+function shield(w, on) {
+  clearTimeout(w.shieldTimer);
+  if (w.win.isDestroyed()) return;
+  w.win.setContentProtection(on);
+  if (on) w.shieldTimer = setTimeout(() => { shield(w, false); toUi(w, 'pw-hidden'); }, 10000);
+}
+let wiped = null;
+function copySecret(text) {
+  clipboard.writeText(text);
+  clearTimeout(wiped);
+  wiped = setTimeout(() => { if (clipboard.readText() === text) clipboard.clear(); }, 30000);
+}
+ipcMain.on('pw-form', (e) => {
+  const t = mainOf(e);
+  const w = t && winOf(t);
+  const site = w && vaults.originOf(e.senderFrame.url);
+  if (!site || settings.pwSave === false || t.pwAsked === site) return;
+  if (vault.isLocked()) { t.pwAsked = site; toUi(w, 'toast', { text: 'Your saved passwords are locked.', button: 'Unlock', cmd: 'pw-open' }); return; }
+  let all = [];
+  try { all = vault.forSite(site); } catch { return; }
+  if (!all.length) return;
+  t.pwAsked = site;
+  toUi(w, 'toast', all.length === 1 ? { text: `You have a saved login for ${hostOf(site)}.`, button: 'Fill it in', cmd: 'pw-fill', arg: { tab: t.id, id: all[0].id } } : { text: `You have ${all.length} saved logins for ${hostOf(site)}.`, button: 'Choose', cmd: 'pw-open' });
+});
+// A name typed on the page before the password, as many sites do in two steps.
+ipcMain.on('pw-user', (e, user) => { const t = mainOf(e); const site = t && vaults.originOf(e.senderFrame.url); if (site && typeof user === 'string') t.pwUser = { site, user: user.slice(0, 300), at: Date.now() }; });
+ipcMain.on('pw-used', (e, d) => {
+  const t = mainOf(e);
+  const site = t && vaults.originOf(e.senderFrame.url);
+  if (!site || t.incognito || settings.pwSave === false || !d || typeof d.pass !== 'string' || !d.pass || d.pass.length > 1000) return;
+  const before = t.pwUser && t.pwUser.site === site && Date.now() - t.pwUser.at < 300000 ? t.pwUser.user : '';
+  t.pwNew = { site, user: String(d.user || before).slice(0, 300), pass: d.pass };
+  clearTimeout(t.pwTimer);
+  t.pwTimer = setTimeout(() => pwOffer(t), 4000);
+});
+// Asked once the page has moved on, which is when most sign-ins have worked.
+function pwLater(t) { t.pwAsked = null; if (t.pwNew) { clearTimeout(t.pwTimer); t.pwTimer = setTimeout(() => pwOffer(t), 900); } }
+async function pwOffer(t) {
+  const n = t.pwNew;
+  t.pwNew = null;
+  const w = winOf(t);
+  if (!n || !w || !vault.can() || (settings.pwNever[n.site] || 0) > 1) return;
+  if (vault.isLocked()) return;
+  try {
+    const is = vault.state(n.site, n.user, n.pass);
+    if (is === 'same') return;
+    const ok = await ask(w, { at: 'site', title: is === 'changed' ? 'Change the saved password?' : 'Save this password?', note: `For ${hostOf(n.site)}${n.user && !settings.pwHide ? `, ${n.user}` : ''}. It is locked on this PC and never sent anywhere.`, yes: is === 'changed' ? 'Change it' : 'Save', no: 'Not now', safe: true });
+    if (ok) { vault.save(n.site, n.user, n.pass); toUi(w, 'toast', 'Password saved'); delete settings.pwNever[n.site]; } else if (ok === false) settings.pwNever[n.site] = (settings.pwNever[n.site] || 0) + 1;
+    store.save('settings', settings);
+  } catch (x) { toUi(w, 'toast', x.message); }
+}
+Object.assign(commands, {
+  passwords: (w) => pwTell(w),
+  'pw-open': (w) => toUi(w, 'menu', 'passwords'),
+  'pw-fill': (w, d) => {
+    const t = d && tabs.get(d.tab || (activeTab(w) || {}).id);
+    const f = t && t.view && winOf(t) === w && t.view.webContents.mainFrame;
+    const site = f && vaults.originOf(f.url);
+    try {
+      const s = site && vault.secret(d.id, site);
+      if (!s) { toUi(w, 'toast', 'That login is for another site'); return; }
+      f.send('pw-fill', s, site);
+    } catch (x) { toUi(w, 'toast', x.message); }
+  },
+  'pw-show': (w, id) => { try { const s = vault.secret(id); if (s) { shield(w, true); toUi(w, 'pw-shown', { id, pass: s.pass }); } } catch (x) { toUi(w, 'toast', x.message); } },
+  'pw-hide': (w) => shield(w, false),
+  'pw-copy': (w, id) => { try { const s = vault.secret(id); if (s) { copySecret(s.pass); toUi(w, 'toast', 'Copied. Zeepy clears it in 30 seconds.'); } } catch (x) { toUi(w, 'toast', x.message); } },
+  'pw-remove': async (w, id) => { try { const x = vault.list().find((y) => y.id === id); if (x && await ask(w, { title: 'Delete this login?', note: `${hostOf(x.site)}${settings.pwHide ? '' : `, ${x.user || 'no name'}`}. This cannot be undone.`, yes: 'Delete', no: 'Keep', safe: true })) vault.remove(id); } catch (x) { toUi(w, 'toast', x.message); } pwTell(w); },
+  'pw-add': (w, d) => { try { const site = vaults.originOf(toUrl(String((d && d.site) || ''))); if (!site) throw new Error('Type a site, such as example.com'); if (!d.pass) throw new Error('Type a password'); vault.save(site, d.user, d.pass); toUi(w, 'toast', 'Password saved'); } catch (x) { toUi(w, 'toast', x.message); } pwTell(w); },
+  'pw-unlock': async (w, word) => { try { const ok = await vault.unlock(String(word || '')); if (!ok) { await new Promise((r) => { setTimeout(r, 1000); }); toUi(w, 'toast', 'That is not the master password'); } } catch (x) { toUi(w, 'toast', x.message); } pwTell(w); },
+  'pw-lock': (w) => { vault.lock(); pwTell(w); },
+  'pw-master': async (w, word) => { try { await vault.setMaster(word); toUi(w, 'toast', 'Master password set. If you forget it, nobody can get your passwords back.'); } catch (x) { toUi(w, 'toast', x.message); } pwTell(w); },
+  'pw-master-off': async (w) => { try { if (await ask(w, { title: 'Turn off the master password?', note: 'Anyone using your Windows account could then see your saved passwords.', yes: 'Turn off', no: 'Keep it', safe: true })) vault.dropMaster(); } catch (x) { toUi(w, 'toast', x.message); } pwTell(w); },
+  'pw-reset': async (w) => { if (await ask(w, { title: 'Delete every saved password?', note: 'This is the only way out if you forgot the master password. It cannot be undone.', yes: 'Delete all', no: 'Cancel', safe: true, bad: true })) vault.wipe(); pwTell(w); },
+  'pw-again': (w) => { settings.pwNever = {}; store.save('settings', settings); pwTell(w); },
+  'pw-import': async (w) => {
+    try {
+      if (vault.isLocked()) throw new Error('Unlock your passwords first');
+      const r = await dialog.showOpenDialog(w.win, { title: 'Pick the exported passwords file', properties: ['openFile'], filters: [{ name: 'Passwords file', extensions: ['csv'] }] });
+      if (r.canceled || !r.filePaths[0]) return;
+      const from = r.filePaths[0];
+      if (fsx.statSync(from).size > 20e6) throw new Error('That file is too big to be a passwords file');
+      const rows = vaults.fromCsv(fsx.readFileSync(from, 'utf8'));
+      if (!rows) throw new Error('That is not a passwords file from a browser');
+      const n = vault.addAll(rows);
+      pwTell(w);
+      if (await ask(w, { title: `Added ${n} ${n === 1 ? 'login' : 'logins'}. Delete the file?`, note: `${path.basename(from)} holds your passwords as plain text, so anyone who opens it can read them.`, yes: 'Delete the file', no: 'Keep it' })) fsx.rmSync(from, { force: true });
+    } catch (x) { toUi(w, 'toast', x.message); }
+  },
+});
 
 // Certificates. One made by a device on your own network can be allowed by hand, and Zeepy then
 // remembers that exact certificate. If a different one turns up later, it asks again.
@@ -2384,7 +2533,7 @@ function saveSession() {
     sessionTimer = null;
     const keep = windows.filter((w) => !w.incognito && w.groups.length && !w.win.isDestroyed());
     if (!keep.length || quitting) return;
-    const tree = (n) => (L.isLeaf(n) ? { url: isOwn(tabs.get(n.tab).url) ? '' : tabs.get(n.tab).url, title: tabs.get(n.tab).title, ...(tabs.get(n.tab).hid ? { hid: true } : {}) } : { dir: n.dir, sizes: n.sizes, kids: n.kids.map(tree) });
+    const tree = (n) => (L.isLeaf(n) ? { url: isOwn(tabs.get(n.tab).url) || isWarn(tabs.get(n.tab).url) ? '' : tabs.get(n.tab).url, title: tabs.get(n.tab).title, ...(tabs.get(n.tab).hid ? { hid: true } : {}) } : { dir: n.dir, sizes: n.sizes, kids: n.kids.map(tree) });
     store.save('session', keep.map((w) => ({ bounds: w.win.getNormalBounds(), maximized: w.win.isMaximized(), active: w.groups.indexOf(activeGroup(w)), sets: w.sets, groups: w.groups.map((g) => ({ ...tree(g.root), ...(g.set ? { set: g.set } : {}) })) })));
   }, 400);
 }
@@ -2701,6 +2850,7 @@ app.whenReady().then(async () => {
   let beating = false;
   setInterval(() => { if (beating || reverting) return; beating = true; feelPulse().catch(() => {}).finally(() => { beating = false; }); }, 2000);
   app.on('child-process-gone', (_e, d) => { if (d.type === 'GPU' && d.reason !== 'clean-exit' && onTrial()) designFailed('That design was too much for the graphics card'); });
+  scam.open(app.getPath('userData'));
   adblock.start();
   ext.onYouTube(reloadYouTube);
   if (settings.dns !== 'pc') setDns();
@@ -2716,8 +2866,12 @@ app.whenReady().then(async () => {
   if (linkIn(process.argv)) openTab(windows[0], linkIn(process.argv));
   if (settings.adEngine === 'ublock' && !ext.ublock()) setTimeout(() => { if (windows[0]) toUi(windows[0], 'toast', { text: 'Zeepy uses uBlock to block ads.', button: 'Add uBlock', cmd: 'get-ublock' }); }, 2500);
   if (INSTALLED && !STORE) { afterUpdate(); setTimeout(lookForUpdate, 40000); setInterval(lookForUpdate, 24 * 3600e3); }
+  settings.pwNever = settings.pwNever && typeof settings.pwNever === 'object' ? settings.pwNever : {};
+  if (!process.env.PANE_TEST) setTimeout(freshList, 4000);
+  setInterval(freshList, 3600e3);
+  powerMonitor.on('lock-screen', () => vault.lock());
   watchMouse();
   setInterval(nap, 15000);
 });
 
-if (process.env.PANE_TEST) module.exports = global.__pane = { lookForUpdate, installUpdate, afterUpdate, update, ready: () => ready, guard, look, resting, steady, designNow, askfile, topSites, share, takeFile, search, local, toUrl, speed, nap, prompts, useWallpaper, playing, openPopup, settings: () => settings, windows, tabs, L, ext, dock, dropAt, sleep, openTab, activeGroup, activeTab, downloads, layout };
+if (process.env.PANE_TEST) module.exports = global.__pane = { scam, vault, lookForUpdate, installUpdate, afterUpdate, update, ready: () => ready, guard, look, resting, steady, designNow, askfile, topSites, share, takeFile, search, local, toUrl, speed, nap, prompts, useWallpaper, playing, openPopup, settings: () => settings, windows, tabs, L, ext, dock, dropAt, sleep, openTab, activeGroup, activeTab, downloads, layout };

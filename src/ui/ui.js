@@ -450,6 +450,53 @@ const LAYOUTS = { five: ['Four around the centre', [[1, 2], [1.2, 1], [1, 2]]], 
   grid: ['Four squares', [[1, 2], [1, 2]]], thirds: ['Three columns', [[1, 1], [1, 1], [1, 1]]], centre: ['Big centre', [[1, 1], [2, 1], [1, 1]]], stacked: ['Top and bottom', [[1, 2]]] };
 
 const gb = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)} GB` : `${Math.round(n / 1048576)} MB`);
+// ---- Saved passwords. Names and sites only: a password comes when you press Show and goes again after 10 seconds.
+let pw = null;
+let pwFind = '';
+const dots = () => '\u2022'.repeat(10);
+function drawPw() {
+  const box = $('pw');
+  if (open !== 'passwords' || !box || !pw) return;
+  const field = (o) => el('input', { autocomplete: 'off', spellcheck: 'false', ...o });
+  if (pw.locked) {
+    const word = field({ type: 'password', placeholder: 'Master password', 'aria-label': 'Master password' });
+    box.replaceChildren(el('p', {}, 'Your passwords are locked.'), el('form', { class: 'line', onsubmit: (e) => { e.preventDefault(); send('pw-unlock', word.value); word.value = ''; } }, word, el('button', { class: 'btn main', type: 'submit' }, 'Unlock')), el('button', { class: 'btn', onclick: () => send('pw-reset') }, 'I forgot it'));
+    word.focus();
+    return;
+  }
+  const hostName = (x) => x.site.replace(/^https?:\/\/(www\.)?/, '');
+  const list = el('div', { class: 'box' });
+  const fill = () => {
+    const q = pwFind.toLowerCase();
+    const got = pw.list.filter((x) => !q || hostName(x).includes(q) || (!pw.hide && x.user.toLowerCase().includes(q)));
+    list.replaceChildren(...got.slice(0, 200).map((x) => {
+      const word = el('small', { class: 'pwword', 'data-id': x.id }, dots());
+      return el('div', { class: 'row2 pwrow' }, el('div', { class: 'g' }, el('div', {}, hostName(x)), el('small', {}, pw.hide ? dots() : x.user || 'No name'), word),
+        S.page && S.page.url && S.page.url.startsWith(`${x.site}/`) ? el('button', { class: 'btn main', onclick: () => { shut(); send('pw-fill', { id: x.id }); } }, 'Fill') : '',
+        el('button', { class: 'btn', 'aria-label': `Show the password for ${hostName(x)}`, onclick: (e) => { if (word.classList.contains('on')) { hidePw(); send('pw-hide'); } else { hidePw(); e.currentTarget.dataset.on = '1'; send('pw-show', x.id); } } }, 'Show'),
+        el('button', { class: 'pin', title: 'Copy password', onclick: () => send('pw-copy', x.id) }, icon('clip')), el('button', { class: 'pin', title: 'Delete', onclick: () => send('pw-remove', x.id) }, icon('trash')));
+    }), ...(got.length ? [] : [el('p', {}, pw.list.length ? 'Nothing matches.' : 'None yet. Zeepy offers to save one when you sign in to a site.')]));
+  };
+  fill();
+  const site = field({ placeholder: 'Site, such as example.com', 'aria-label': 'Site' }); const user = field({ placeholder: 'Email or username', 'aria-label': 'Email or username' }); const pass = field({ type: 'password', placeholder: 'Password', 'aria-label': 'Password' });
+  const master = field({ type: 'password', placeholder: 'At least 8 characters', 'aria-label': 'New master password' });
+  box.replaceChildren(...[
+    pw.why ? el('p', {}, pw.why) : '', pw.can ? '' : el('p', {}, 'This PC cannot lock passwords safely, so Zeepy will not save any.'),
+    pw.list.length > 5 ? el('div', { class: 'line' }, field({ placeholder: 'Search passwords', 'aria-label': 'Search passwords', value: pwFind, oninput: (e) => { pwFind = e.target.value; fill(); } })) : '',
+    list,
+    el('details', {}, el('summary', {}, 'Add one yourself'), el('form', { class: 'pwadd', onsubmit: (e) => { e.preventDefault(); send('pw-add', { site: site.value, user: user.value, pass: pass.value }); } }, site, user, pass, el('button', { class: 'btn main', type: 'submit' }, 'Save'))),
+    el('div', { class: 'box' },
+      row('Offer to save passwords', 'When you sign in to a site', toggle(!pw.off, 'Offer to save passwords', () => { send('setting', { key: 'pwSave', value: pw.off }); send('passwords'); })),
+      row('Hide names too', 'For when you are live or sharing your screen', toggle(pw.hide, 'Hide names too', () => { send('setting', { key: 'pwHide', value: !pw.hide }); send('passwords'); })),
+      row('From another browser', 'Export them there, then pick that file', el('button', { class: 'btn', onclick: () => send('pw-import') }, 'Import')),
+      pw.never ? row('Sites Zeepy stopped asking about', `${pw.never}`, el('button', { class: 'btn', onclick: () => send('pw-again') }, 'Ask again')) : '',
+      pw.master ? row('Master password', 'On. It locks after 10 minutes', el('button', { class: 'btn', onclick: () => send('pw-lock') }, 'Lock now'), el('button', { class: 'btn', onclick: () => send('pw-master-off') }, 'Turn off')) : ''),
+    pw.master ? '' : el('details', {}, el('summary', {}, 'Add a master password'), el('p', {}, 'Without one, anyone using your Windows account can see your passwords. If you forget it, they are gone.'), el('form', { class: 'line', onsubmit: (e) => { e.preventDefault(); send('pw-master', master.value); master.value = ''; } }, master, el('button', { class: 'btn main', type: 'submit' }, 'Set'))),
+    el('p', {}, 'Locked on this PC with AES-256 and never sent anywhere. While you look at a password, Zeepy disappears from streams, recordings and screenshots.'),
+  ].filter(Boolean));
+}
+function hidePw() { for (const n of document.querySelectorAll('.pwword.on')) { n.classList.remove('on'); n.textContent = dots(); } for (const b of document.querySelectorAll('.pwrow [data-on]')) { delete b.dataset.on; b.textContent = 'Show'; } }
+
 let usageJob = null;
 function drawUsage(d) {
   if (open !== 'usage' || !$('usage')) return;
@@ -506,6 +553,7 @@ const PAGES = {
       item('dl', 'Downloads', 'Ctrl+J', () => show('downloads')),
       item('mark', 'Bookmarks', '>', () => show('bookmarks')),
       item('pin', 'Extensions and scripts', '>', () => show('extensions')),
+      item('lock', 'Passwords', '>', () => show('passwords')),
       item('panel', 'Tab bar position', SIDES[S.tabsAt], () => show('place')),
       item('zoom', 'Search tabs', 'Ctrl+Shift+A', () => show('tabs')),
       item('shield', 'Is this file safe?', '>', () => { checkedFile = null; show('filecheck'); }),
@@ -549,6 +597,8 @@ const PAGES = {
     row('YouTube acting up?', 'Copies what went wrong', el('button', { class: 'btn', onclick: () => send('yt-report') }, 'Copy report')),
     el('div', { class: 'row2' }, el('div', { class: 'g' }, el('div', {}, 'Virus check for downloads'), el('small', {}, S.vtKey ? 'On, with VirusTotal too' : 'On. Free, no key needed')),
       S.vtKey ? el('button', { class: 'btn', onclick: () => send('vt-key', null) }, 'Remove key') : el('button', { class: 'btn', onclick: () => show('vt') }, 'Details')),
+    row('Warn me about scam sites', S.settings.scams === false ? 'Off. Zeepy will open them without a word' : S.scamList && S.scamList.count ? `${S.scamList.count.toLocaleString()} on the list, checked on this PC` : 'Getting the list. You are not covered until it is here', toggle(S.settings.scams !== false, 'Warn me about scam sites', () => send('setting', { key: 'scams', value: S.settings.scams === false }))),
+    row('Passwords', 'Saved and locked on this PC', el('button', { class: 'btn', onclick: () => show('passwords') }, 'Open')),
     row('Show past searches', 'While you type in a search box', toggle(S.settings.suggest, 'Show past searches', () => send('setting', { key: 'suggest', value: !S.settings.suggest }))),
     row('Ask AI with', 'Most work without an account', el('select', { 'aria-label': 'Ask AI with', onchange: (e) => send('setting', { key: 'ai', value: e.target.value }) }, ...S.ais.map(([k, t, g]) => el('option', { value: k, selected: S.settings.ai === k }, g === 'account' ? `${t} (needs an account)` : t)))),
     row('Search with', S.settings.engine === 'own' ? 'Using your own engine' : null, el('select', { 'aria-label': 'Search engine', onchange: (e) => send('setting', { key: 'engine', value: e.target.value }) },
@@ -569,6 +619,10 @@ const PAGES = {
     row('Memory and CPU in use', null, el('button', { class: 'btn', onclick: () => show('usage') }, 'See')),
     S.settings.mode !== 'smart' ? '' : row('Put unused tabs to sleep', 'Frees memory. They wake when clicked.', el('select', { 'aria-label': 'Sleep after', onchange: (e) => send('setting', { key: 'sleep', value: +e.target.value }) },
       ...[[0, 'Never'], [1, '1 min'], [2, '2 min'], [5, '5 min'], [15, '15 min'], [30, '30 min']].map(([v, t]) => el('option', { value: v, selected: S.settings.sleep === v }, t))))), el('p', { style: 'text-align:center' }, `Zeepy ${S.version}, by Zeepy`)],
+  passwords: () => {
+    send('passwords');
+    return [head('Passwords'), el('div', { id: 'pw' }, el('p', {}, 'Opening…'))];
+  },
   place: () => [head('Tab bar position'), el('div', { class: 'grid' }, ...Object.entries(SIDES).map(([k, t]) => el('button', { title: t, 'aria-label': t, class: S.tabsAt === k ? 'now' : '', onclick: () => { shut(); send('setting', { key: 'tabsAt', value: k }); } },
     el('div', { class: `mini ${k}` })))), el('p', { style: 'margin-top:10px' }, 'You can also drag the six dots next to your tabs to any side.')],
   vt: () => { const k = el('input', { type: 'password', placeholder: 'Paste your key', 'aria-label': 'VirusTotal key', autocomplete: 'off' });
@@ -710,12 +764,15 @@ function toast(d) {
 }
 
 // ------------------------------------------------ messages from the app
-const LIVE = { site: () => [S.page && S.page.perms, S.page && S.page.url], extensions: () => [S.extensions, S.scripts], settings: () => [S.design, S.twitchExt, S.settings, S.mediaFollow, S.vtKey, S.extensions.map((x) => x.enabled)], downloads: () => S.downloads };
+const LIVE = { site: () => [S.page && S.page.perms, S.page && S.page.url], extensions: () => [S.extensions, S.scripts], settings: () => [S.design, S.scamList, S.twitchExt, S.settings, S.mediaFollow, S.vtKey, S.extensions.map((x) => x.enabled)], downloads: () => S.downloads };
 let liveSig = '';
 window.pane.on((type, d) => {
   if (type === 'look') wear(d);
   if (type === 'cursor') window.paneCursor(d);
   if (type === 'usage') drawUsage(d);
+  if (type === 'passwords') { pw = d; drawPw(); }
+  if (type === 'pw-hidden') hidePw();
+  if (type === 'pw-shown') { const n = document.querySelector(`.pwword[data-id="${CSS.escape(d.id)}"]`); if (n) { n.textContent = d.pass; n.classList.add('on'); const b = n.closest('.pwrow').querySelector('[data-on]'); if (b) b.textContent = 'Hide'; } }
   if (type === 'tab-list') { tabList = d; drawFound(); }
   if (type === 'set-name') show('setname', d);
   if (type === 'find-tabs') { if (open === 'tabs') shut(); else show('tabs'); }

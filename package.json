@@ -1,7 +1,7 @@
 {
   "name": "zeepy-browser",
   "productName": "Zeepy Browser",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Zeepy",
   "description": "Zeepy 1.0, a browser with tear-off tabs that dock side by side",
   "main": "src/main.js",
