@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="author" content="Zeepy">
+<meta name="application-name" content="Zeepy 1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'">
+<title>Zeepy 1.0</title>
+<link rel="stylesheet" href="ui.css">
+<body>
+<header id="strip">
+  <div id="tabbox">
+    <button id="mover" title="Drag to move the tab bar to any side" aria-label="Move tab bar"></button>
+    <div id="tabs"></div>
+    <button id="add" title="New tab (Ctrl+T)" aria-label="New tab"></button>
+    <button id="tabfind" title="Search and organise tabs (Ctrl+Shift+A)" aria-label="Search tabs"></button>
+    <button id="dockbtn" title="Show what is playing (Ctrl+M)" hidden></button>
+  </div>
+  <div id="grip"></div>
+  <div id="corner"></div>
+  <span id="incog" hidden>Incognito</span>
+  <div id="winbtns">
+    <button data-do="min" aria-label="Minimise"></button>
+    <button data-do="max" aria-label="Maximise"></button>
+    <button data-do="close-window" class="x" aria-label="Close window"></button>
+  </div>
+</header>
+<div id="bar">
+  <button class="ic" data-do="back" id="back" title="Back (Alt+Left)"></button>
+  <button class="ic" data-do="forward" id="fwd" title="Forward (Alt+Right)"></button>
+  <button class="ic" data-do="reload" id="reload" title="Reload (Ctrl+R)"></button>
+  <form id="address">
+    <button type="button" id="site" title="Site information and permissions" aria-label="Site information and permissions"></button>
+    <input id="url" role="combobox" aria-controls="sug" spellcheck="false" autocomplete="off" placeholder="Search or type a web address" aria-label="Address">
+    <button type="button" id="lang"></button>
+    <button type="button" id="shield" title="Ad blocker on this site"></button>
+    <button type="button" id="star" title="Bookmark this page (Ctrl+D)"></button>
+  </form>
+  <div id="pins"></div>
+  <button id="ext" title="Extensions (Ctrl+Shift+E)"><i></i><span>Extensions</span><b hidden></b></button>
+  <button class="ic" id="media" title="Now playing (Ctrl+M)"></button>
+  <button class="ic" id="split" title="Split screen layouts (Ctrl+Shift+L)"></button>
+  <button class="ic" id="fold"></button>
+  <button class="ic" id="dl" title="Downloads (Ctrl+J)" hidden></button>
+  <button class="ic" id="more" title="Menu"></button>
+</div>
+<nav id="marks" hidden></nav>
+<form id="find" hidden>
+  <input id="findtext" placeholder="Find in page" aria-label="Find in page">
+  <span id="findn"></span>
+  <button type="button" class="ic" id="findprev" title="Previous"></button>
+  <button class="ic" id="findnext" title="Next"></button>
+  <button type="button" class="ic" id="findx" title="Close"></button>
+</form>
+<main id="panes"></main>
+<div id="sides" hidden></div>
+<div id="hint" hidden><span></span></div>
+<div id="shade" hidden></div>
+<section id="pop" hidden></section>
+<div id="ghost" hidden></div>
+<div id="sug" class="sug" role="listbox" aria-label="Suggestions" hidden></div>
+<div id="toast" hidden></div>
+<div id="ask" hidden></div>
+<script src="icons.js"></script>
+<script src="cursor.js"></script>
+<script src="suggest.js"></script>
+<script src="ui.js"></script>

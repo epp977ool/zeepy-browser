@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="author" content="Zeepy">
+<meta name="application-name" content="Zeepy 1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src https: data:; style-src 'unsafe-inline'">
+<title>Now playing</title>
+<style>
+:root{--bg:light-dark(#e9e8e4,#14161b);--bar:light-dark(#fbfaf8,#1d2027);--raise:light-dark(#e4e2dd,#282c35);--line:light-dark(#cfccc5,#363b46);--text:light-dark(#23252b,#eceae4);--dim:light-dark(#5f636e,#a3a7b1);--hot:#ffb651;--ink:#2a1a00;--hot-hi:color-mix(in srgb,var(--hot) 78%,#fff);--hot-text:light-dark(color-mix(in srgb,var(--hot) 52%,#000),var(--hot));--bad:light-dark(#b3261e,#ff7a6b);color-scheme:light dark;font:14px/1.35 "Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bar);color:var(--text);user-select:none;overflow:hidden}
+body{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:-1px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+img{-webkit-user-drag:none}
+header{display:flex;align-items:center;gap:6px;padding:7px 7px 5px 12px;cursor:grab;touch-action:none;flex:none}
+header b{flex:1;font-weight:600}
+#follow{font-size:12px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+#follow:hover{color:var(--text)}
+#follow[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--ink);font-weight:600}
+.ic{width:30px;height:32px;border-radius:7px;flex:none}
+.ic:hover{background:var(--line)}
+.ic.lit{color:var(--hot-text)}
+#list{overflow:auto;padding:0 6px 4px;min-height:0}
+#all{flex:none;gap:6px;height:28px;margin:0 6px 5px;border-radius:8px;color:var(--dim);font-size:12.5px;font-weight:600}
+#all:hover{background:var(--raise);color:var(--text)}
+#all svg{transition:rotate .15s}
+#all[aria-expanded=true] svg{rotate:180deg}
+#grip{position:absolute;bottom:0;width:18px;height:18px;touch-action:none}
+#grip::after{content:"";position:absolute;inset:5px;border:solid var(--dim);border-width:0 2px 2px 0;border-radius:0 0 5px 0}
+#grip.right{right:0;cursor:nwse-resize}
+#grip.left{left:0;cursor:nesw-resize}
+#grip.left::after{border-width:0 0 2px 2px;border-radius:0 0 0 5px}
+#grip:hover::after{border-color:var(--hot)}
+.row{position:relative;display:flex;align-items:center;gap:1px;padding:7px 4px 12px 6px;border-radius:9px}
+.row:hover{background:var(--raise)}
+.what{flex:1;min-width:0;gap:9px;justify-content:flex-start;text-align:left}
+.art{width:48px;height:48px;border-radius:7px;object-fit:cover;flex:none;background:var(--raise);display:grid;place-items:center;color:var(--dim)}
+.on .art{color:var(--hot-text)}
+.g{min-width:0;flex:1}
+.g span{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g small{display:block;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.seek{position:absolute;left:6px;right:6px;bottom:0;width:calc(100% - 12px);height:7px;margin:0;appearance:none;background:none}
+.seek::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--hot) var(--p,0%),var(--line) var(--p,0%))}
+.seek::-webkit-slider-thumb{appearance:none;width:9px;height:9px;margin-top:-3px;border-radius:50%;background:var(--hot);opacity:0}
+.row:hover .seek::-webkit-slider-thumb{opacity:1}
+p{margin:2px 8px 8px;color:var(--dim)}
+::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px;border:2px solid var(--bar)}
+/* Under side tabs there is less width, so the buttons go below the title */
+.slim #grip{display:none}
+.slim header{padding:5px 4px 3px 10px;font-size:13px}
+.slim #follow{display:none}
+.slim .row{flex-wrap:wrap;justify-content:flex-end;padding:5px 4px 11px}
+.slim .what{flex:1 0 100%}
+.slim .art{width:38px;height:38px}
+.slim .ic{height:28px}
+</style>
+<body>
+<header title="Drag to move"><b>Now playing</b><button id="follow"></button><button class="ic" id="x" title="Close" aria-label="Close"></button></header>
+<div id="list"></div>
+<button id="all" hidden></button>
+<div id="grip" class="right" title="Drag to resize"></div>
+<script src="media.js"></script>

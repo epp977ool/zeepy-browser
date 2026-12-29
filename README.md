@@ -6,26 +6,25 @@ A Windows browser you can customise and share. It's still in beta, so expect som
 
 ## Download
 
-1. Go to [Releases](https://github.com/epp977ool/zeepy-browser/releases) [Latest](https://github.com/epp977ool/zeepy-browser/releases/tag/1.0.1) and download **Zeepy.Browser.Installer.zip**.
-3. Right-click it, pick **Extract All**, then open **Install Zeepy.exe**.
-4. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. It shows up because the app is new and not signed yet.
-5. Open Zeepy from the icon on your desktop.
+1. Go to [Releases](https://github.com/epp977ool/zeepy-browser/releases) and download **Zeepy-Setup.exe** from the newest version.
+2. Run it. It's small and downloads the rest of Zeepy for you (about 110 MB).
+3. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. It shows up because the app is new and not signed yet.
+4. Open Zeepy from the icon on your desktop.
+
+Installing on a PC without internet? Download **Zeepy-Full-Installer.exe** instead. It has everything inside.
+
+Zeepy updates itself when you close it. You can change that in Settings > Updates.
 
 Needs Windows 10 or 11 (64-bit). To remove it, go to Windows Settings > Apps.
 
 ### Don't trust it? Check it first
 
-Search this SHA-256 on [VirusTotal](https://www.virustotal.com/gui/home/search), or upload the file there yourself:
+Each [release](https://github.com/epp977ool/zeepy-browser/releases) lists the SHA-256 of both installers. Search them on [VirusTotal](https://www.virustotal.com/gui/home/search), or upload the file there yourself.
 
-```
-67ed504f3a0f213890fc64a38b49887b54ae3e15e80c11d53e9126281e3d44aa
-```
-(Hint is always the latest verison)
-
-To make sure your copy is the real one, open PowerShell in the folder you extracted and run this. It should show the same code.
+To make sure your copy is the real one, open PowerShell in the folder you downloaded it to and run this. It should show the same code.
 
 ```powershell
-Get-FileHash "Install Zeepy.exe"
+Get-FileHash Zeepy-Setup.exe
 ```
 
 If it doesn't match, don't run it. If your antivirus flags it, tell me on Discord.
@@ -69,3 +68,6 @@ If it doesn't match, don't run it. If your antivirus flags it, tell me on Discor
 2. Download [zeepy-browser.zip](https://github.com/epp977ool/zeepy-browser/raw/main/zeepy-browser.zip) and extract it.
 3. Open the `pane-browser` folder and double-click `START.bat`.
 
+## License
+
+Free for personal and non-commercial use. See [LICENSE](LICENSE).
