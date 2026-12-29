@@ -1,10 +1,10 @@
 # Zeepy Browser 1.0, by Zeepy
-# Once a month: brings in the newest Electron, which holds Chromium, tries it on a real Windows PC,
+# Once a week: brings in the newest Electron and castLabs engine, which hold Chromium, tries it on a real Windows PC,
 # then opens an issue with a link to accept it. Nothing changes until you accept.
-name: Monthly update
+name: Weekly update
 on:
   schedule:
-    - cron: '23 2 3 * *'
+    - cron: '23 2 * * 3'
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,10 +27,12 @@ jobs:
         run: |
           from=$(node -p "require('./package.json').devDependencies.electron")
           to=$(npm view electron version)
-          if [ "$from" = "$to" ]; then echo "Already on Electron $to"; exit 0; fi
-          npm install --save-dev --save-exact --ignore-scripts "electron@$to"
+          media=$(node tools/engine.js --newest)
+          if [ "$from" = "$to" ] && [ "$media" = same ]; then echo "Already on the newest engines"; exit 0; fi
+          if [ "$from" != "$to" ]; then npm install --save-dev --save-exact --ignore-scripts "electron@$to"; fi
+          if [ "$media" != same ]; then to="$to and castLabs ${media%+*}"; fi
           npm version patch --no-git-tag-version
-          branch="update-electron-$to"
+          branch="update-zeepy-$(node -p "require('./package.json').version")"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git checkout -b "$branch"
@@ -45,6 +47,9 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       ref: ${{ needs.prepare.outputs.sha }}
+    secrets:
+      EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+      EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
   tell:
     needs: [prepare, try]
     if: always() && needs.prepare.outputs.branch
