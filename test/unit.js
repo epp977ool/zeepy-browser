@@ -139,6 +139,18 @@ console.log('safety tests pass');
     assert.ok(!right(file, sha), 'a changed file is noticed');
     for (const b of [crypto.randomBytes(body.length), body.subarray(0, 1000), Buffer.concat([body, body])]) { assert.strictEqual(await download(give(b), got, dir), null); assert.deepStrictEqual(fs.readdirSync(dir), []); }
     assert.strictEqual(await download(async () => { throw new Error('offline'); }, got, dir), null);
+    const { look } = require('../src/update');
+    await assert.rejects(look(async () => { throw new Error('net::ERR_INTERNET_DISCONNECTED'); }, '1.0.1', 'a/b'), /could not be reached/);
+    await assert.rejects(look(async () => net.fetch('x'), '1.0.1', 'a/b'), /check broke/); // eslint-disable-line no-undef
+    await assert.rejects(look(async () => new Response('{}', { status: 403 }), '1.0.1', 'a/b'), /busy/);
+    assert.strictEqual(await look(async () => new Response('[]'), '1.0.1', 'a/b'), null);
+    // 1.0.1 could not update itself, because it used a part of Electron it had not asked for.
+    const used = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
+    const has = /const \{([^}]+)\} = require\('electron'\)/.exec(used)[1].split(',').map((x) => x.trim());
+    for (const n of ['app', 'net', 'session', 'shell', 'screen', 'dialog', 'clipboard', 'protocol', 'nativeTheme', 'nativeImage', 'safeStorage', 'powerMonitor', 'webContents', 'desktopCapturer', 'components']) assert.ok(has.includes(n) || !new RegExp(`(?<![\\w.$'])${n}\\.\\w+\\(`).test(used.replace(/\/\/.*$/gm, '')), `main.js uses ${n} without asking for it`);
+    const eng = require('../tools/engine');
+    assert.strictEqual(eng.best(['a refs/tags/v45.2.1+wvcus', 'a refs/tags/v46.0.0-alpha.7+wvcus', 'a refs/tags/v45.10.0+wvcus', 'a refs/tags/v45.9.0+wvcus']), '45.10.0+wvcus');
+    assert.strictEqual(eng.sumOf('abc *electron-v45.5.0+wvcus-win32-x64.zip\nx *y', '45.5.0+wvcus'), 'abc');
     fs.rmSync(path.dirname(dir), { recursive: true, force: true });
     console.log('update tests pass');
   })().catch((e) => { console.error(e); process.exit(1); });
@@ -157,6 +169,8 @@ console.log('safety tests pass');
   assert.strictEqual(scam.check('https://good.example/'), null, 'the front page of a site is not blocked by a link');
   assert.strictEqual(scam.check('https://good.example/login.php?a=1#x'), 'page');
   assert.strictEqual(scam.check('file:///C:/evil-bank.top'), null);
+  assert.strictEqual(scam.check('https://testsafebrowsing.appspot.com/s/phishing.html'), 'test');
+  assert.strictEqual(scam.check('https://testsafebrowsing.appspot.com/'), null);
   const answer = (t, ok = true) => ({ ok, status: ok ? 200 : 500, headers: { get: () => null }, text: async () => t });
   const good = scam.state().count;
   await assert.rejects(scam.update(async () => answer('<html>'), 9e15));

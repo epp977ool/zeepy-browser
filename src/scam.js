@@ -38,6 +38,8 @@ function check(url) {
   const key = list.length ? linkKey(url) : null;
   if (!key) return null;
   const h = bare(new URL(url).hostname);
+  // Google's harmless pages for trying out a browser's warnings.
+  if (h === 'testsafebrowsing.appspot.com' && /^\/s\/(phishing|malware|malware_in_iframe|unwanted)\.html$/.test(new URL(url).pathname)) return 'test';
   if (!SHARED.has(h) && has(print(`d ${h}`))) return 'site';
   return key.length > h.length + 1 && has(print(`l ${key}`)) ? 'page' : null;
 }

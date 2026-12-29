@@ -1,11 +1,19 @@
 // Zeepy Browser 1.0, by Zeepy
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, protocol, desktopCapturer, dialog, ipcMain, nativeImage, nativeTheme, net, powerMonitor, safeStorage, screen, session, shell, webContents } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, clipboard, protocol, desktopCapturer, dialog, ipcMain, nativeImage, nativeTheme, net, powerMonitor, safeStorage, screen, session, shell, webContents, components } = require('electron');
+const OWN = require('../package.json');
+// The version people download runs on castLabs' Electron, which can play protected music and video.
+// The Store version and START.bat run on the ordinary one, which has no `components`.
+const MEDIA = !!components;
+const fsx = require('fs');
 
 // The browser used to be called Pane. Its data stays in the folder it has always been in, so the
 // new name does not cost anyone their history, designs or logins.
-app.setPath('userData', process.env.PANE_USER_DATA || path.join(app.getPath('appData'), 'Pane Browser 2'));
+// The installed one encrypts its cookies, which START.bat's engine cannot read. So with both on one
+// PC, START.bat keeps its own data and does not sign the person out.
+const BESIDE = process.platform === 'win32' && process.defaultApp && process.env.LOCALAPPDATA && fsx.existsSync(path.join(process.env.LOCALAPPDATA, 'Programs', 'Zeepy', 'Zeepy.exe'));
+app.setPath('userData', process.env.PANE_USER_DATA || path.join(app.getPath('appData'), BESIDE ? 'Zeepy From Code' : 'Pane Browser 2'));
 // Started from its own icon after being installed, not from START.bat. Windows then groups its
 // windows, notifications and shortcuts under this name.
 const INSTALLED = process.platform === 'win32' && !process.defaultApp;
@@ -30,12 +38,10 @@ const speed = require('./speed');
 const search = require('./search');
 const dark = require('./dark');
 const update = require('./update');
-const OWN = require('../package.json');
 const share = require('./share');
 const askfile = require('./askfile');
 const steady = require('./steady');
 const local = require('./local');
-const fsx = require('fs');
 
 const STRIP = 42;
 const BAR = 46;
@@ -81,6 +87,20 @@ const downloads = [];
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|zeepy-browser|ZeepyBrowser)\/\S+/gi, '').replace(/ Zeepy Browser\/\S+/, '');
 // Say which browser this is, as Edge and Opera do, instead of passing for plain Chrome.
 app.userAgentFallback += ` Zeepy/${require('../package.json').version}`;
+
+// Widevine, the lock that Spotify, Netflix and others use. Google's own updater downloads it the
+// first time, checks its signature and keeps it up to date.
+let mediaState = 'Getting ready';
+let mediaGot = null;
+function getMedia() {
+  mediaGot = mediaGot || components.whenReady([components.WIDEVINE_CDM_ID]).then(() => {
+    const c = components.status()[components.WIDEVINE_CDM_ID];
+    mediaState = `Ready, Widevine ${(c && c.version) || ''}`.trim();
+    return true;
+  }, (e) => { mediaState = `Could not get Widevine: ${String([e && e.message, ...((e && e.errors) || []).map((x) => (x.detail && typeof x.detail === 'object' ? JSON.stringify(x.detail) : x.detail) || x.message || '')].join(' ')).slice(0, 200)}`; return false; }).then((ok) => { pushAll(); return ok; });
+  return mediaGot;
+}
+function mediaLate() { getMedia().then((ok) => updateToast(ok ? { text: 'Protected music and video is ready after a restart.', button: 'Restart now', cmd: 'media-restart' } : { text: 'Protected music and video could not be set up. The reason is in Settings.', button: 'OK', cmd: 'nothing' })); }
 
 // ---------------------------------------------------------------- helpers
 const isNewTab = (url) => !url || url.split(/[?#]/)[0] === NEWTAB;
@@ -576,26 +596,38 @@ let shutdown = false;
 const updateDir = () => path.join(app.getPath('userData'), 'updates');
 const webGet = (ms, accept) => (url) => net.fetch(url, { headers: accept ? { accept } : {}, credentials: 'omit', signal: AbortSignal.timeout(ms) });
 const updateToast = (data) => { if (windows[0]) toUi(windows[0], 'toast', data); };
-async function lookForUpdate() {
+// What the Updates row in Settings says, so a check that fails is never silent.
+let updateNote = '';
+let again = null;
+const sayUpdate = (text) => { if (updateNote !== text) { updateNote = text; pushAll(); } };
+const tryLater = () => { clearTimeout(again); again = setTimeout(lookForUpdate, 3600e3); };
+async function lookForUpdate(asked) {
   if (settings.updates === 'off' || looking) return;
   looking = true;
+  sayUpdate('Checking...');
+  if (asked === true) delete settings.updateTry;
   try {
-    const got = await update.look(webGet(15000, 'application/vnd.github+json'), OWN.version, OWN.repo);
-    if (!got || settings.updates === 'off') return;
+    let got;
+    try { got = await update.look(webGet(15000, 'application/vnd.github+json'), OWN.version, OWN.repo); } catch (e) { sayUpdate(`${e.message} Zeepy tries again in an hour`); tryLater(); return; }
+    if (settings.updates === 'off') return;
+    if (!got) { sayUpdate('You have the newest version'); return; }
     const seen = fresh && fresh.name === got.name;
     fresh = got;
     // After two tries that did not take, stop trying that version and let the person do it.
     const stuck = settings.updateTry && settings.updateTry.v === got.name && settings.updateTry.n >= 2;
     if (settings.updates === 'auto' && got.file && !stuck) {
       if (ready && ready.name === got.name) return;
-      const file = await update.download(webGet(30 * 60e3), got, updateDir());
+      const file = await update.download(webGet(30 * 60e3), got, updateDir(), (part) => sayUpdate(`Downloading version ${got.name}, ${part}%`));
+      if (!file) { sayUpdate(`Version ${got.name} did not download. Zeepy tries again in an hour`); tryLater(); return; }
       if (file && settings.updates === 'auto') {
         ready = { name: got.name, file, sha: got.file.sha };
+        updateNote = '';
         pushAll();
         updateToast({ text: `Zeepy ${got.name} is ready. It installs when you close Zeepy.`, button: 'Restart now', cmd: 'update-now' });
       }
       return;
     }
+    sayUpdate('');
     if (!seen) { pushAll(); updateToast({ text: `Zeepy ${got.name} is out, with the latest security fixes.`, button: 'Get it', cmd: 'get-update' }); }
   } finally { looking = false; }
 }
@@ -645,7 +677,7 @@ function snapshot(w) {
       zoom: live(wc) ? Math.round(wc.getZoomFactor() * 100) : 100, starred: bookmarks.some((b) => b.url === t.url),
       storeId: /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)\//.test(t.url) ? ext.storeId(t.url) : null, storeHas: ext.installed(ext.storeId(t.url)),
       host, adblock: adOn(t), engine: engineOf(t), perms: /^https?:/.test(t.url) ? perms.site(t.url, t.incognito) : null, permSet: perms.changed(t.url, t.incognito), secure: t.url.startsWith('https:'), ownCert: !!certOf(t.url), unsafe: /^http:/.test(t.url) || !!certOf(t.url) || !!(t.fail && t.fail.cert), near: local.isLocal(host) },
-    ais: search.aiList(settings.engine), scamList: scam.state(), twitchExt: (twitchExt() || {}).name || null, installed: INSTALLED, ownUpdates: INSTALLED && !STORE, updateReady: ready && ready.name, updateSeen: fresh && fresh.name, version: OWN.version, accents: ACCENTS, accent: accentNow(), design: look.now() ? look.now().name : null, langs: tr.LANGS, translated: t ? t.translated || null : null, foreign: !!(t && t.foreign), marks: marks() ? bookmarks : [], tabsAt: settings.tabsAt, row: rowH(), media: !!w.media, mediaFollow: settings.mediaAt === 'follow', playing: playing(), engines: Object.entries(ENGINES).map(([k, v]) => [k, v[0]]),
+    ais: search.aiList(settings.engine), scamList: scam.state(), twitchExt: (twitchExt() || {}).name || null, installed: INSTALLED, drm: MEDIA ? mediaState : null, ownUpdates: INSTALLED && !STORE, updateNote, updateReady: ready && ready.name, updateSeen: fresh && fresh.name, version: OWN.version, accents: ACCENTS, accent: accentNow(), design: look.now() ? look.now().name : null, langs: tr.LANGS, translated: t ? t.translated || null : null, foreign: !!(t && t.foreign), marks: marks() ? bookmarks : [], tabsAt: settings.tabsAt, row: rowH(), media: !!w.media, mediaFollow: settings.mediaAt === 'follow', playing: playing(), engines: Object.entries(ENGINES).map(([k, v]) => [k, v[0]]),
     compact: !!settings.compact, peek: !!w.peek, find: w.find, incognito: w.incognito, max: w.win.isMaximized() || w.win.isFullScreen(),
     // Icons are bulky, so the extension list is only sent when it changed.
     ...(w.extSeen !== extVersion && w.ready ? (w.extSeen = extVersion, { extensions: ext.list(), scripts: ext.scripts() }) : {}), settings, blockedTotal,
@@ -1342,6 +1374,8 @@ const commands = {
   fullscreen: (w) => w.win.setFullScreen(!w.win.isFullScreen()),
   print: (w) => { const t = activeTab(w); if (t.view) t.view.webContents.print(); },
   'update-now': () => { if (!ready) return; reopen = true; app.quit(); },
+  'check-update': () => { if (INSTALLED && !STORE) lookForUpdate(true); },
+  'media-restart': () => { app.relaunch(); app.quit(); },
   'whats-new': (w) => openTab(w, `https://github.com/${OWN.repo}/releases`),
   'get-update': (w) => { if (fresh) openTab(w, fresh.url); },
   'default-browser': () => { if (INSTALLED) shell.openExternal(STORE ? 'ms-settings:defaultapps' : 'ms-settings:defaultapps?registeredAppUser=Zeepy').catch(() => {}); },
@@ -2561,7 +2595,7 @@ function restore() {
 }
 
 // ---------------------------------------------------------------- per-session set-up
-const ALLOWED = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-placement', 'window-management', 'display-capture']);
+const ALLOWED = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'window-placement', 'window-management', 'display-capture', ...(MEDIA ? ['mediaKeySystem'] : [])]);
 const waiting = new Map(); // one question per site and permission, however often the page asks
 const DANGER_LINKS = /^(ms-msdt|search-ms|search|ms-officecmd|ms-cxh|file|javascript|data|vbscript|shell|res|ms-appinstaller|ms-settings):/i;
 
@@ -2859,13 +2893,16 @@ app.whenReady().then(async () => {
   store.save('held', []);
   setUp(session.defaultSession, false);
   setUp(session.fromPartition('incognito'), true);
+  // Before any page opens, because a page that is already open cannot start using it.
+  const late = MEDIA && await Promise.race([getMedia().then((ok) => !ok), new Promise((go) => { setTimeout(() => go(true), 15000); })]);
   ext.onAsk((win, q) => { const w = windows.find((x) => x.win === win) || windows[0]; return w ? ask(w, q) : false; });
   await ext.start(() => { extVersion++; pushAll(); });
   if (settings.adEngine === 'ublock') gate = Promise.race([ext.ready(), new Promise((go) => { setTimeout(go, 6000); })]).then(() => { gate = null; });
   if (!restore()) newWindow(false);
   if (linkIn(process.argv)) openTab(windows[0], linkIn(process.argv));
+  if (late) mediaLate();
   if (settings.adEngine === 'ublock' && !ext.ublock()) setTimeout(() => { if (windows[0]) toUi(windows[0], 'toast', { text: 'Zeepy uses uBlock to block ads.', button: 'Add uBlock', cmd: 'get-ublock' }); }, 2500);
-  if (INSTALLED && !STORE) { afterUpdate(); setTimeout(lookForUpdate, 40000); setInterval(lookForUpdate, 24 * 3600e3); }
+  if (INSTALLED && !STORE) { afterUpdate(); setTimeout(lookForUpdate, 40000); setInterval(lookForUpdate, 6 * 3600e3); }
   settings.pwNever = settings.pwNever && typeof settings.pwNever === 'object' ? settings.pwNever : {};
   if (!process.env.PANE_TEST) setTimeout(freshList, 4000);
   setInterval(freshList, 3600e3);

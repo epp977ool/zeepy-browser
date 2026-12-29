@@ -28,9 +28,13 @@ function newest(list, now, repo) {
   }
   return best;
 }
+// Null when there is nothing newer. Throws, in words a person can read, when it could not find out.
 async function look(get, now, repo) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '')) return null;
-  try { const r = await get(`https://api.github.com/repos/${repo}/releases?per_page=10`); return r.ok ? newest(await r.json(), now, repo) : null; } catch { return null; }
+  let r;
+  try { r = await get(`https://api.github.com/repos/${repo}/releases?per_page=10`); } catch (e) { throw new Error(/^(ReferenceError|TypeError)$/.test(e.name) && !/fetch|net::/i.test(e.message) ? `The update check broke (${e.message}).` : 'GitHub could not be reached.'); }
+  if (!r.ok) throw new Error(r.status === 403 || r.status === 429 ? 'GitHub is busy.' : `GitHub answered with error ${r.status}.`);
+  return newest(await r.json(), now, repo);
 }
 const place = (dir, got) => path.join(dir, `Zeepy-${got.name}.exe`);
 // Read from disk each time, so a file changed after the download is noticed.
@@ -44,7 +48,7 @@ function right(file, sha) {
   } catch { return false; } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 // Downloads it unless it is already here. Gives the file, or null if anything about it is off.
-async function download(get, got, dir) {
+async function download(get, got, dir, tell = () => {}) {
   const file = place(dir, got);
   if (right(file, got.file.sha)) return file;
   const part = `${file}.part`;
@@ -56,7 +60,7 @@ async function download(get, got, dir) {
     if (!r.ok || !r.body) return null;
     out = await fs.promises.open(part, 'w');
     let size = 0;
-    for await (const bit of r.body) { size += bit.length; if (size > got.file.size) throw new Error('too big'); await out.write(bit); }
+    for await (const bit of r.body) { size += bit.length; if (size > got.file.size) throw new Error('too big'); await out.write(bit); tell(Math.floor(size / got.file.size * 20) * 5); }
     await out.close(); out = null;
     if (size !== got.file.size || !right(part, got.file.sha)) throw new Error('not the right file');
     fs.renameSync(part, file);

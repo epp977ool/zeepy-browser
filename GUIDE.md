@@ -62,6 +62,10 @@ On Twitch, ads are covered and muted until the stream is back.
 - **Security keys:** sites cannot open the Windows Security window by themselves. It opens after you pick a passkey button. Turn this off in Settings with **Stop security key pop-ups**.
 - **Virus check:** free, no key. Each file's SHA-256 is looked up in Team Cymru's Malware Hash Registry (free for non-commercial use) and [CIRCL hashlookup](https://www.circl.lu/services/hashlookup) (CC-BY), and Microsoft Defender scans it on your PC. A VirusTotal key is optional. Only the hash is sent.
 
+## Spotify, Netflix and others
+
+Zeepy can play protected music and video. The first start fetches Widevine from Google, which takes a moment. Settings > Protected music and video says if it is ready. Each service decides which browsers it allows, so some may refuse or play in lower quality. The Microsoft Store version and `START.bat` cannot play protected music and video.
+
 ## Shortcuts
 | Keys | Does |
 | --- | --- |

@@ -111,7 +111,7 @@ Section
   Abort "The download did not pass the check."
   right:
 
-  DetailPrint "Installing..."
+  DetailPrint "Unpacking and installing. This can take a few minutes, and the bar stands still meanwhile..."
   ClearErrors
   ExecWait '"$PLUGINSDIR\zeepy.exe" /S' $0
   IfErrors 0 +2

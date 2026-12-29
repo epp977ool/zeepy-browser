@@ -1,7 +1,7 @@
 {
   "name": "zeepy-browser",
   "productName": "Zeepy Browser",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Zeepy",
   "description": "Zeepy 1.0, a browser with tear-off tabs that dock side by side",
   "main": "src/main.js",
@@ -20,5 +20,9 @@
     "resedit": "3.1.1"
   },
   "community": "",
-  "repo": "epp977ool/zeepy-browser"
+  "repo": "epp977ool/zeepy-browser",
+  "mediaEngine": {
+    "version": "45.5.0+wvcus",
+    "sha256": "395da63f026e8327dee5dde28f493290ffd8ef6fa7b428dc46fbcd5ab9913dc5"
+  }
 }

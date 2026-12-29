@@ -24,8 +24,10 @@ Websites you open receive what any browser sends them, such as your IP address. 
 | You translate a page | The page's text | Google Translate |
 | You add an extension | Which extension it is | Chrome Web Store |
 | You browse or share community designs | What you share | GitHub |
-| Zeepy checks for a new version once a day and downloads it. You can turn this off. The Microsoft Store version does not do it | A normal request | GitHub |
+| Zeepy checks for a new version when it starts and every 6 hours, and downloads it. You can turn this off. The Microsoft Store version does not do it | A normal request | GitHub |
 | Zeepy updates its list of scam sites once a day. You can turn this off. The sites you visit are checked on your PC and not sent | A normal download request | GitHub |
+| Zeepy gets and updates Widevine, which Spotify, Netflix and others need. The Microsoft Store version does not have it | A normal request | Google |
+| You play protected music or video | A request for the key to it, which includes details of Zeepy's copy of Widevine | The site you play it on |
 | Zeepy updates its ad blocking lists | A normal download request | The list's host |
 
 Each service handles this under its own privacy policy. Extensions you add have their own policies too.

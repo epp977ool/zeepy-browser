@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-async function stamp(from, to, root) {
+// `check` is a note of what app.asar should be. With it, Windows refuses to run a changed one.
+async function stamp(from, to, root, check) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const icon = fs.readFileSync(path.join(root, 'assets', 'icon.ico'));
   const { NtExecutable, NtExecutableResource, Resource, Data } = await import('resedit');
@@ -21,6 +22,7 @@ async function stamp(from, to, root) {
   }
   info.outputToResourceEntries(res.entries);
   for (const g of Resource.IconGroupEntry.fromEntries(res.entries)) Resource.IconGroupEntry.replaceIconsForResource(res.entries, g.id, g.lang, Data.IconFile.from(icon).icons.map((i) => i.data));
+  if (check) { const b = Buffer.from(JSON.stringify(check)); res.entries.push({ type: 'INTEGRITY', id: 'ELECTRONASAR', bin: b.buffer.slice(b.byteOffset, b.byteOffset + b.length), lang: 1033, codepage: 1200 }); }
   res.outputResource(exe);
   fs.writeFileSync(to, Buffer.from(exe.generate()));
 }
