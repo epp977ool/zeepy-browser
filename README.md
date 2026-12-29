@@ -18,8 +18,9 @@ Needs Windows 10 or 11 (64-bit). To remove it, go to Windows Settings > Apps.
 Search this SHA-256 on [VirusTotal](https://www.virustotal.com/gui/home/search), or upload the file there yourself:
 
 ```
-361029F7C5458E2BD4D4C5C48C864AC1FF8814A26C6F982E1A0715D5F3064632
+67ed504f3a0f213890fc64a38b49887b54ae3e15e80c11d53e9126281e3d44aa
 ```
+(Hint is always the latest verison)
 
 To make sure your copy is the real one, open PowerShell in the folder you extracted and run this. It should show the same code.
 
