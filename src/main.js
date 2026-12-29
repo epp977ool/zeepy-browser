@@ -1324,7 +1324,7 @@ const commands = {
   fullscreen: (w) => w.win.setFullScreen(!w.win.isFullScreen()),
   print: (w) => { const t = activeTab(w); if (t.view) t.view.webContents.print(); },
   'update-now': () => { if (!ready) return; reopen = true; app.quit(); },
-  'whats-new': (w) => openTab(w, `https://github.com/${OWN.repo}/releases/tag/v${OWN.version}`),
+  'whats-new': (w) => openTab(w, `https://github.com/${OWN.repo}/releases`),
   'get-update': (w) => { if (fresh) openTab(w, fresh.url); },
   'default-browser': () => { if (INSTALLED) shell.openExternal(STORE ? 'ms-settings:defaultapps' : 'ms-settings:defaultapps?registeredAppUser=Zeepy').catch(() => {}); },
   devtools: (w) => { const t = activeTab(w); if (t.view) t.view.webContents.toggleDevTools(); },

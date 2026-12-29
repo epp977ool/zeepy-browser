@@ -1,7 +1,7 @@
 ; Zeepy Browser 1.0, by Zeepy
 ; The small installer. It gets the full installer of the same version from Zeepy's GitHub releases,
 ; checks that it is exactly the file this was made for, and runs it.
-; Needs: -DURL, -DSHA (SHA-256 of the full installer), -DVERSION, -DAPP, -DOUT
+; Needs: -DURL, -DURL2 (the same without the v in the tag), -DSHA (SHA-256 of the full installer), -DVERSION, -DAPP, -DOUT
 Unicode true
 ManifestDPIAware true
 RequestExecutionLevel user
@@ -70,6 +70,17 @@ Section
   StrCmp $0 "OK" got
   StrCmp $0 "Cancelled" 0 +2
   Abort "Cancelled."
+  StrCmp $0 "File Not Found (404)" 0 trouble
+  ; The release may be tagged 1.0.1 instead of v1.0.1.
+  StrCmp $From "${URL}" 0 missing
+  StrCpy $From "${URL2}"
+  Goto fetch
+  missing:
+  StrCmp $From "${URL2}" 0 +2
+  StrCpy $From "${URL}"
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Zeepy ${VERSION} is not on its GitHub page right now.$\n$\nTry again later, or get the newest version from github.com/epp977ool/zeepy-browser/releases" /SD IDCANCEL IDRETRY fetch
+  Abort "This version is not on GitHub."
+  trouble:
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Zeepy could not be downloaded ($0).$\n$\nCheck your internet, then press Retry." /SD IDCANCEL IDRETRY fetch
   Abort "The download failed: $0"
   got:
