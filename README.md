@@ -77,9 +77,6 @@ If it doesn't match, don't run it. If your antivirus flags it, tell me on Discor
 
 Zeepy Browser is open source under the [Mozilla Public License 2.0](LICENSE).
 
-## Code signing policy
-
-We have applied for free code signing provided by [SignPath.io](https://about.signpath.io/), with a certificate by [SignPath Foundation](https://signpath.org/). Releases are not signed by them yet.
 
 - **Author, reviewer and approver:** [epp977ool](https://github.com/epp977ool)
 - **Privacy:** see the [privacy policy](PRIVACY.md).
