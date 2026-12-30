@@ -10,7 +10,7 @@ A Windows browser you can customise and share. It's still in beta, so expect som
 
 [Download](https://github.com/epp977ool/zeepy-browser/blob/main/Zeepy%20browsers%20Installer.exe) (for windows only)
 
---Steps
+Steps:
 1. Go to [Releases](https://github.com/epp977ool/zeepy-browser/releases) and download **Zeepy-Setup.exe** from the newest version.
 2. Run it. It's small and downloads the rest of Zeepy for you (about 110 MB).
 3. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. It shows up because the app is new and not signed yet.
